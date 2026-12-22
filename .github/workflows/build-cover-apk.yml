@@ -54,11 +54,12 @@ jobs:
         continue-on-error: true
         shell: bash
         run: |
+          set +e +o pipefail
           apk=$(ls androidApp/build/outputs/apk/standard/debug/*.apk | head -1)
           aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | tail -1)
           {
             echo "APK: $apk"
-            "$aapt2" dump xmltree --file AndroidManifest.xml "$apk" | grep -E 'E: service|E: meta-data|A: android:name|A: android:resource' | grep -i -E -B1 -A3 'car|media|automotive|MusicService' | head -70
+            "$aapt2" dump xmltree --file AndroidManifest.xml "$apk" | grep -i -E 'service|meta-data|android:name|android:resource' | grep -i -E 'car|media|automotive|MusicService|application' | head -60
             echo "--- android_auto_app_desc.xml"
             "$aapt2" dump xmltree --file res/xml/android_auto_app_desc.xml "$apk" | head -20
             echo "--- applicationId"
