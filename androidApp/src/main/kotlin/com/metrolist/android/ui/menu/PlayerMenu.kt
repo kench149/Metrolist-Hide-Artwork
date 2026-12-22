@@ -92,6 +92,9 @@ import com.metrolist.shared.generated.resources.system_equalizer_unavailable
 import com.metrolist.shared.generated.resources.tempo_and_pitch
 import com.metrolist.shared.generated.resources.unknown
 import com.metrolist.shared.generated.resources.unknown_artist
+import com.metrolist.shared.generated.resources.cover_blur_this
+import com.metrolist.shared.generated.resources.cover_exceptions
+import com.metrolist.shared.generated.resources.cover_show_real
 import com.metrolist.shared.generated.resources.volume
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.previewThumbnailUrl
@@ -117,6 +120,7 @@ import com.metrolist.shared.ui.equalizer.EqualizerDialog
 import com.metrolist.shared.ui.equalizer.MetroEqSheet
 import com.metrolist.android.cover.CoverExceptionsDialog
 import com.metrolist.android.cover.CoverPolicy
+import com.metrolist.android.extensions.findActivity
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.ExpressiveMediaMenuHeader
 import com.metrolist.shared.ui.menu.albumNavigationMenuAction
@@ -468,6 +472,8 @@ fun PlayerMenu(
                                 val coverSong = currentSong?.toSongItem()
                                 val coverUrls = listOfNotNull(coverSong?.thumbnail, coverSong?.previewThumbnailUrl).distinct()
                                 val coverShown = coverUrls.any { CoverPolicy.isExplicitlyAllowed(it) }
+                                val coverToggleText = stringResource(if (coverShown) Res.string.cover_blur_this else Res.string.cover_show_real)
+                                val coverExceptionsText = stringResource(Res.string.cover_exceptions)
                                 PlayerMenuActionGroup(
                                     actions =
                                         buildList {
@@ -475,7 +481,7 @@ fun PlayerMenu(
                                                 add(
                                                     PlayerMenuAction(
                                                         icon = MetrolistIcons.Outlined.Image,
-                                                        title = if (coverShown) "Blur this cover" else "Show real cover",
+                                                        title = coverToggleText,
                                                         onClick = {
                                                             CoverPolicy.setAllowed(
                                                                 context,
@@ -485,6 +491,8 @@ fun PlayerMenu(
                                                                 coverSong?.artists.orEmpty().displayNames(),
                                                             )
                                                             onDismiss()
+                                                            // Covers already on screen only refresh when the activity restarts.
+                                                            context.findActivity()?.recreate()
                                                         },
                                                     ),
                                                 )
@@ -492,7 +500,7 @@ fun PlayerMenu(
                                             add(
                                                 PlayerMenuAction(
                                                     icon = MetrolistIcons.Outlined.Info,
-                                                    title = "Cover exceptions",
+                                                    title = coverExceptionsText,
                                                     onClick = { showCoverExceptions = true },
                                                 ),
                                             )

@@ -6050,4 +6050,12 @@
     <string name="remote_api_revoke">Revoke</string>
     <!-- Translators: %1$s is the name of a client. -->
     <string name="remote_api_revoke_message">%1$s is disconnected and can no longer connect. This cannot be undone.</string>
+    <string name="cover_show_real">Show real cover</string>
+    <string name="cover_blur_this">Blur this cover</string>
+    <string name="cover_exceptions">Cover exceptions</string>
+    <string name="cover_blur_covers">Blur covers</string>
+    <string name="cover_exceptions_search">Search (%1$d)</string>
+    <string name="cover_exceptions_empty">No exceptions</string>
+    <string name="cover_blur_again">Blur again</string>
+    <string name="cover_exceptions_done">Done</string>
 </resources>
