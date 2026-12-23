@@ -94,11 +94,19 @@ Compose 1.13.0-rc01's `CarouselState` inherits scroll flags that always return t
 
 Windows caption hit testing takes its own snapshot of Compose scene layers and reads their `boundsInWindow` property to locate dialog controls under the caption. Native window callbacks must not use Compose's reusable layer-copy cache, because rendering can traverse that cache at the same time. Popup order, focused-popup blocking and passive popup-source observers keep their existing hit-test behavior. On Windows, open Edit lyrics in normal, expanded-player and fullscreen windows, then close it with the back arrow and Escape. The arrow must close the editor without dragging or maximizing the window.
 
+`DisplayWakeLockEffect` applies the shared Keep screen on setting on Windows, macOS and Linux. While playback runs and the window is shown, not minimized and not covered by Settings, it keeps the display awake for the expanded player or the lyrics panel as the setting selects, and always while a music video is visible, matching mobile. All platform calls run on one dedicated thread.
+
+- Windows calls `SetThreadExecutionState` with `ES_DISPLAY_REQUIRED`, which belongs to the calling thread. `powercfg /requests` lists the app under `DISPLAY` while the lock is held.
+- macOS runs `/usr/bin/caffeinate -d -w <pid>`, which exits with the app. `pmset -g assertions` lists it under `PreventUserIdleDisplaySleep`.
+- Linux asks `org.freedesktop.ScreenSaver`, then `org.gnome.SessionManager`, then the desktop portal's `Inhibit` interface, and uses the first that accepts. Flatpak reaches only the portal. The D-Bus connection stays open while the lock is held, because closing it releases the request. On X11 it also calls `XScreenSaverSuspend` from `libXss`, when that library is installed, for window managers without a session service. Wayland compositors whose idle daemon offers none of these services, such as Sway with only swayidle, still blank the screen, because Metrolist does not implement the Wayland `idle-inhibit` protocol. `dbus-monitor --session "member='Inhibit'"` shows the requests.
+
 The thumbnail toolbar keeps its COM object on one STA thread and pumps native messages while waiting for updates, as required by [COM's STA message loop](https://learn.microsoft.com/en-us/windows/win32/com/single-threaded-apartments). Registration waits for `TaskbarButtonCreated`, as [Win32 requires](https://learn.microsoft.com/en-us/windows/win32/shell/taskbar-extensions). Registration, updates and cleanup share one background thread and use the captured HWND without asking AWT for the peer from that worker.
 
 Launching with `--minimized` starts Metrolist in the tray on every platform, for example from a login entry. A first launch that still needs onboarding ignores the flag. The main window is created invisible and stays on its loading shell, since a hidden window renders no frames and never recomposes. Startup completes the stages that wait for a window frame (`firstFrame`, `windowShown` and `appFrame`) itself. The tray, media controls, remote API, single-instance restore, URL handling, the macOS Dock reopen listener and the Windows PO-token WebView live outside the window, so they work while it is hidden. On Linux and macOS the PO-token WebView needs the composed main window, so the page-bound runtime reports itself unavailable and tokens come from the sidecar until the window is first shown. A saved open miniplayer stays closed until the window is shown or the tray opens it. The tray's show action, the Dock icon, media controls or a second launch show the window, and the app content composes then. `--minimized` is not forwarded to a running instance.
 
 The native tray uses the packaged PNG on Linux and ICO on Windows through the library's file-path overload. Its Painter overload queries the native theme detector again, which can crash the tray after the startup observer has caught a native linkage failure. The app keeps the configured theme and the last detected system appearance when that observer is unavailable.
+
+With the system window frame off, macOS keeps a decorated window and extends the app under a transparent title bar. `DesktopWindow` sets the `apple.awt.*` root pane properties for this in `SwingWindow`'s `init`, before AWT creates the native window. Do not set them later: AWT then changes the style mask of a visible window, and one restored to fullscreen never enters it and gets stuck with an opaque title bar.
 
 On macOS, Metrolist uses Compose Multiplatform's stock `Tray` backed by OpenJDK's `java.awt.SystemTray` (`CTrayIcon`) to avoid AWT/AppKit event loop deadlocks. On macOS, left-clicking opens the native status bar menu, and right-clicking triggers the window toggle action when `desktopTrayToggleOnClick` is enabled. Template rendering is explicitly enabled via the `apple.awt.enableTemplateImages` system property so macOS automatically adapts icon contrast to the menu bar appearance. Native macOS images register `CTrayIcon` and `CMenuItem` callbacks for JNI accessibility.
 
@@ -272,6 +280,10 @@ Desktop playback installs FFmpeg's native log callback. Warnings and errors go t
 ### Crash reports
 
 After a crash, restart the app once so the previous-exit diagnostic is written. Then collect `app.log`, its recent archives, any `hs_err_pid<PID>.log`, and `session-running.txt` if present. On Windows these are in `%USERPROFILE%\.local\state\metrolist\logs`, or `%XDG_STATE_HOME%\metrolist\logs` when `XDG_STATE_HOME` is set. After a video-load failure, export the playback event log. Include the build ID, exact failure time, track link, OS version, GPU and driver version. On Windows, also include the Event Viewer Application Error entry.
+
+### Windows media controls
+
+If Windows media controls do not appear, look for `SystemMediaManager` warnings in `app.log`. They name the Windows call that failed and its error code. Nucleus itself reports nothing.
 
 ### Account sync failures
 
